@@ -1,0 +1,153 @@
+<style>
+  .wrap { padding: 1rem 0; }
+  .card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1.25rem; margin-bottom: 1rem; }
+  label { font-size: 13px; color: var(--color-text-secondary); display: block; margin-bottom: 6px; }
+  input[type=text] { width: 100%; margin-bottom: 0; }
+  .result-box { background: var(--color-background-secondary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); padding: 10px 14px; font-size: 13px; font-family: var(--font-mono); color: var(--color-text-primary); word-break: break-all; min-height: 40px; margin-top: 12px; }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  .row button { flex: 1; }
+  .guest-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .guest-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .guest-row span { flex: 1; color: var(--color-text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .guest-row button { padding: 4px 10px; font-size: 12px; }
+  .add-row { display: flex; gap: 8px; margin-top: 8px; }
+  .add-row input { flex: 1; }
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: var(--border-radius-md); background: var(--color-background-secondary); color: var(--color-text-secondary); white-space: nowrap; }
+  .notice { font-size: 12px; color: var(--color-text-secondary); margin-top: 8px; }
+  h3 { font-size: 15px; font-weight: 500; margin: 0 0 12px; color: var(--color-text-primary); }
+  .copied { color: var(--color-text-success) !important; }
+</style>
+
+<div class="wrap">
+
+  <div class="card">
+    <h3>Pengaturan domain</h3>
+    <label>URL website undangan kamu</label>
+    <input type="text" id="base-url" placeholder="https://undangan-rizki-aulia.vercel.app" oninput="refreshAll()">
+    <p class="notice">Isi dengan URL Vercel setelah deploy. Kosongkan jika belum punya.</p>
+  </div>
+
+  <div class="card">
+    <h3>Generate link satu tamu</h3>
+    <label>Nama tamu</label>
+    <input type="text" id="single-name" placeholder="Budi Santoso" oninput="genSingle()">
+    <div class="result-box" id="single-result" style="color: var(--color-text-tertiary)">Link akan muncul di sini...</div>
+    <div class="row">
+      <button onclick="copySingle()">Salin link</button>
+      <button onclick="shareWA()">Kirim via WhatsApp ↗</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Daftar tamu undangan</h3>
+    <div class="add-row">
+      <input type="text" id="new-guest" placeholder="Tambah nama tamu..." onkeydown="if(event.key==='Enter')addGuest()">
+      <button onclick="addGuest()">Tambah</button>
+    </div>
+    <div class="guest-list" id="guest-list"></div>
+    <div class="row" style="margin-top:16px">
+      <button onclick="copyAll()">Salin semua link</button>
+      <button onclick="clearAll()">Hapus semua</button>
+    </div>
+    <p class="notice" id="guest-count">0 tamu ditambahkan</p>
+  </div>
+
+</div>
+
+<script>
+  let guests = ['Budi Santoso', 'Dewi Rahayu', 'Andi Firmansyah'];
+
+  function getBase() {
+    const v = document.getElementById('base-url').value.trim().replace(/\/$/, '');
+    return v || 'https://undangan-rizki-aulia.vercel.app';
+  }
+
+  function makeLink(name) {
+    return getBase() + '/?to=' + encodeURIComponent(name);
+  }
+
+  function genSingle() {
+    const name = document.getElementById('single-name').value.trim();
+    const box = document.getElementById('single-result');
+    if (!name) { box.textContent = 'Link akan muncul di sini...'; box.style.color = 'var(--color-text-tertiary)'; return; }
+    box.textContent = makeLink(name);
+    box.style.color = 'var(--color-text-primary)';
+  }
+
+  function copySingle() {
+    const box = document.getElementById('single-result');
+    const txt = box.textContent;
+    if (!txt || txt === 'Link akan muncul di sini...') return;
+    navigator.clipboard.writeText(txt).then(() => {
+      const btn = event.target;
+      btn.textContent = 'Tersalin!';
+      setTimeout(() => btn.textContent = 'Salin link', 1800);
+    });
+  }
+
+  function shareWA() {
+    const name = document.getElementById('single-name').value.trim();
+    if (!name) return;
+    const link = makeLink(name);
+    const msg = `Kepada Yth. ${name},\n\nKami mengundang Bapak/Ibu/Saudara/i untuk hadir di pernikahan kami.\n\nSilakan buka undangan di:\n${link}\n\nAtas kehadiran dan doa restunya, kami ucapkan terima kasih.`;
+    window.open('https://wa.me/?text=' + encodeURIComponent(msg));
+  }
+
+  function renderGuests() {
+    const list = document.getElementById('guest-list');
+    list.innerHTML = '';
+    guests.forEach((g, i) => {
+      const row = document.createElement('div');
+      row.className = 'guest-row';
+      row.innerHTML = `
+        <span title="${makeLink(g)}">${g}</span>
+        <span class="tag">${encodeURIComponent(g)}</span>
+        <button onclick="copyGuest(${i})">Salin</button>
+        <button onclick="waGuest(${i})">WA ↗</button>
+        <button onclick="removeGuest(${i})" style="color:var(--color-text-danger)">✕</button>
+      `;
+      list.appendChild(row);
+    });
+    document.getElementById('guest-count').textContent = guests.length + ' tamu ditambahkan';
+  }
+
+  function addGuest() {
+    const inp = document.getElementById('new-guest');
+    const name = inp.value.trim();
+    if (!name || guests.includes(name)) { inp.value = ''; return; }
+    guests.push(name);
+    inp.value = '';
+    renderGuests();
+  }
+
+  function removeGuest(i) { guests.splice(i, 1); renderGuests(); }
+
+  function copyGuest(i) {
+    navigator.clipboard.writeText(makeLink(guests[i]));
+    const btns = document.querySelectorAll('.guest-row button');
+    const btn = btns[i * 4];
+    if (btn) { btn.textContent = 'Tersalin!'; setTimeout(() => btn.textContent = 'Salin', 1800); }
+  }
+
+  function waGuest(i) {
+    const name = guests[i];
+    const link = makeLink(name);
+    const msg = `Kepada Yth. ${name},\n\nKami mengundang Bapak/Ibu/Saudara/i untuk hadir di pernikahan kami.\n\nSilakan buka undangan di:\n${link}\n\nAtas kehadiran dan doa restunya, kami ucapkan terima kasih.`;
+    window.open('https://wa.me/?text=' + encodeURIComponent(msg));
+  }
+
+  function copyAll() {
+    const all = guests.map(g => `${g}\n${makeLink(g)}`).join('\n\n');
+    navigator.clipboard.writeText(all).then(() => {
+      const btn = event.target;
+      btn.textContent = 'Tersalin semua!';
+      setTimeout(() => btn.textContent = 'Salin semua link', 1800);
+    });
+  }
+
+  function clearAll() { if (confirm('Hapus semua tamu?')) { guests = []; renderGuests(); } }
+
+  function refreshAll() { genSingle(); renderGuests(); }
+
+  renderGuests();
+</script>
